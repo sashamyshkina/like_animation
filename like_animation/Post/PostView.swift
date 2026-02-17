@@ -17,7 +17,7 @@ struct PostView: View {
 
     @State private var heartFrame: CGRect = .zero
     
-    @State private var isLikeAnimating: Bool = false
+    @State private var likeAnimationTrigger: Bool = false
     
     // MARK: - Body
     
@@ -27,34 +27,8 @@ struct PostView: View {
             imageView
             descriptionView
         }
-        .overlay {
-            GeometryReader { geometryReader in
-                Color.clear
-                    .contentShape(Rectangle())
-                    .onTapGesture(count: 2) { point in
-                        // Compute offset relative to heart button frame
-                        let newX = point.x - heartFrame.midX
-                        let newY = point.y - heartFrame.midY
-                        
-                        withAnimation(.spring()) {
-                            heartOffset = CGSize(width: newX, height: newY)
-                        } completion: {
-                            isLikeAnimating = true
-                        }
-                        
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-                            withAnimation(.spring()) {
-                                heartOffset = .zero
-                            } completion: {
-                                isLikeAnimating = false
-                            }
-                        }
-                    }
-            }
-        }
         .coordinateSpace(name: "post_view")
         .onPreferenceChange(FramePreferenceKey.self) { value in
-            print("HERE value", value)
             heartFrame = value
         }
     }
@@ -67,16 +41,61 @@ struct PostView: View {
             .scaledToFill()
             .frame(height: 400)
             .clipped()
+            .overlay {
+                GeometryReader { geometryReader in
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .onTapGesture(count: 2) { point in
+                            // Compute offset relative to heart button frame
+                            let newX = point.x - heartFrame.midX
+                            let newY = point.y - heartFrame.midY
+                            
+                            viewModel.onDoubleTap(offset: CGSize(width: newX, height: newY))
+                            likeAnimationTrigger.toggle()
+                        }
+                }
+            }
     }
     
     private var animatableLikeImageView: some View {
         Image(systemName: "heart.fill")
             .resizable()
-            .animation(.spring(), value: heartOffset)
-            .modifier(FrameModifier())
             .frame(width: 28, height: 24)
-            .offset(heartOffset)
-            .opacity(isLikeAnimating ? 1 : 0)
+            .foregroundStyle(LinearGradient(colors: [.pink, .purple], startPoint: UnitPoint(x: 1, y: 1), endPoint: UnitPoint(x: 0, y: 0)))
+            .keyframeAnimator(initialValue: viewModel.animationValues, trigger: likeAnimationTrigger) { content, value in
+                /// in this closure content is a proxy for the modified view
+                content
+                    .rotationEffect(value.angle)
+                    .scaleEffect(value.scale)
+                    .offset(value.offset)
+                    .opacity(value.opacity)
+
+            } keyframes: { values in
+                KeyframeTrack(\.scale) {
+                    SpringKeyframe(4.0, duration: 0.2, spring: .bouncy)
+                    SpringKeyframe(3.0, duration: 0.2, spring: .bouncy)
+                    LinearKeyframe(2.0, duration: 0.2)
+                    LinearKeyframe(1.0, duration: 0.4)
+                }
+
+                KeyframeTrack(\.offset) {
+                    LinearKeyframe(values.offset, duration: 0.9)
+                    LinearKeyframe(.zero, duration: 0.1)
+                }
+                
+                KeyframeTrack(\.opacity) {
+                    LinearKeyframe(1, duration: 0.1)
+                    LinearKeyframe(1, duration: 0.9)
+                    LinearKeyframe(0, duration: 0.1)
+                }
+
+                KeyframeTrack(\.angle) {
+                    SpringKeyframe(.degrees(0), duration: 0.4, spring: .smooth)
+                    LinearKeyframe(.degrees(-20), duration: 0.2)
+                    SpringKeyframe(.degrees(20), duration: 0.2, spring: .smooth)
+                    LinearKeyframe(.degrees(0), duration: 0.2)
+                }
+            }
     }
     
     private var likeView: some View {
@@ -89,18 +108,15 @@ struct PostView: View {
     
     private var likeButton: some View {
         ZStack {
-            Button {
-                withAnimation {
-                    viewModel.markAsLiked()
-                }
-            } label: {
+            animatableLikeImageView
+            
+            Button(action: viewModel.onLikeButtonTapped) {
                 Image(systemName: viewModel.likeButtonImageName)
                     .resizable()
                     .foregroundColor(viewModel.likeButtonColor)
             }
             .frame(width: 28, height: 24)
-            
-            animatableLikeImageView
+            .modifier(FrameModifier())
         }
     }
     
@@ -189,23 +205,8 @@ struct PostView: View {
                 .frame(width: 30, height: 30)
                 .clipShape(Circle())
         }
-        .onTapGesture {
-            viewModel.authorImageAnimationTrigger.toggle()
-        }
         .frame(width: 35, height: 35)
         .clipShape(Circle())
-        .phaseAnimator([false, true], trigger: viewModel.authorImageAnimationTrigger) { content, phase in
-            content
-                .scaleEffect(phase ? 1.1 : 1.0)
-        } animation: { phase in
-            switch phase {
-            case true:
-                return .bouncy
-                
-            case false:
-                return .default
-            }
-        }
     }
 }
 
@@ -220,38 +221,7 @@ struct PostView: View {
 
 #Preview("light mode") {
     let viewModel = PostViewModel(isLiked: true, imageName: "image_1", authorName: "sasha1.username", authorImageName: "image_user", datePosted: "Just now", likesCount: 10, commentsCount: 5, repostsCount: 3, sharesCount: 21, description: "Who doesn't like a good matcha?")
-
+    
     PostView(viewModel: viewModel)
         .preferredColorScheme(.light)
 }
-
-/*
- //            .keyframeAnimator(initialValue: viewModel.animationValues) { content, value in
- //                /// in this closure content is a proxy for the modified view
- //                content
- //                    .rotationEffect(value.angle)
- //                    .scaleEffect(value.scale)
- //                    .position(value.position)
- //                    .opacity(value.opacity)
- //                    /// new way to apply gradient as a background colour! rather than 'masking' a view
- //                    .foregroundStyle(value.backgroundGradint)
- //                    .clipped()
- //
- //            } keyframes: { _ in
- //                KeyframeTrack(\.scale) {
- //                    LinearKeyframe(2.0, duration: 0.2)
- //                    LinearKeyframe(4.0, duration: 0.2)
- //                    SpringKeyframe(6.0, duration: 0.6, spring: .bouncy)
- //                }
- //
- //                KeyframeTrack(\.position) {
- //                    LinearKeyframe(CGPoint(x: 150, y: 0), duration: 0.9)
- //                    LinearKeyframe(CGPoint(x: 200, y: 200), duration: 0.1)
- //                }
- //
- //                KeyframeTrack(\.angle) {
- //                    LinearKeyframe(.degrees(20), duration: 0.4)
- //                    SpringKeyframe(.degrees(-20), duration: 0.6, spring: .smooth)
- //                }
- //            }
- */

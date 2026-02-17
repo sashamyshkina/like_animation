@@ -12,13 +12,9 @@ final class PostViewModel: Identifiable {
     
     // MARK: - Properies
     
-    var isLikeActionAnimating: Bool = false
-    
     var isLiked: Bool
     
     var animationValues = LikeAnimationValues(offset: .zero)
-    
-    var authorImageAnimationTrigger: Bool = false
     
     let imageName: String
     
@@ -33,7 +29,7 @@ final class PostViewModel: Identifiable {
     }
     
     var likeButtonColor: Color {
-        isLiked ? .pink : .primary
+        isLiked ? .red : .primary
     }
     
     var likesCountDescription: String {
@@ -65,8 +61,6 @@ final class PostViewModel: Identifiable {
     private let description: String
     
     private var likesCount: Int
-    
-    private var timer: Timer?
 
     // MARK: - Life cycle
 
@@ -83,31 +77,21 @@ final class PostViewModel: Identifiable {
         self.description = description
     }
     
-    func markAsLiked(force: Bool = false) {
-        /// when 'force', a post is re-liked rather than disliked
-        /// Instgram has this behaviour when a like happens via double tap
-        if force {
-            isLiked = true
-            isLikeActionAnimating = true
-            timer?.invalidate()
-            timer = .scheduledTimer(withTimeInterval: 1.0, repeats: false, block: { [weak self] _ in
-                self?.isLikeActionAnimating = false
-            })
-        } else {
-            isLiked = !isLiked
-            likesCount = isLiked ? likesCount + 1 : likesCount - 1
-            isLikeActionAnimating = isLiked
-            if isLiked {
-                timer?.invalidate()
-                timer = .scheduledTimer(withTimeInterval: 1.0, repeats: false, block: { [weak self] _ in
-                    self?.isLikeActionAnimating = false
-                })
-            }
+    func onDoubleTap(offset: CGSize) {
+        updateLike(isLiked: false)
+        animationValues = LikeAnimationValues(offset: offset)
+        
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
+            self?.updateLike(isLiked: true)
         }
     }
     
-    func onTap(offset: CGSize) {
-        animationValues = LikeAnimationValues(offset: offset)
-        markAsLiked(force: true)
+    func onLikeButtonTapped() {
+        updateLike(isLiked: !isLiked)
+    }
+    
+    private func updateLike(isLiked: Bool) {
+        self.isLiked = isLiked
+        self.likesCount = isLiked ? likesCount + 1 : likesCount - 1
     }
 }
