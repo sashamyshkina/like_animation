@@ -12,8 +12,6 @@ struct PostView: View {
     // MARK: - Properties
     
     let viewModel: PostViewModel
-    
-    @State var heartOffset: CGSize = .zero
 
     @State private var heartFrame: CGRect = .zero
     
@@ -46,6 +44,9 @@ struct PostView: View {
                     Color.clear
                         .contentShape(Rectangle())
                         .onTapGesture(count: 2) { point in
+                            guard viewModel.finishedAnimation else {
+                                return
+                            }
                             // Compute offset relative to heart button frame
                             let newX = point.x - heartFrame.midX
                             let newY = point.y - heartFrame.midY

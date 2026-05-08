@@ -16,6 +16,8 @@ final class PostViewModel: Identifiable {
     
     var animationValues = LikeAnimationValues(offset: .zero)
     
+    var finishedAnimation: Bool = true
+    
     let imageName: String
     
     let authorName: String
@@ -93,5 +95,6 @@ final class PostViewModel: Identifiable {
     private func updateLike(isLiked: Bool) {
         self.isLiked = isLiked
         self.likesCount = isLiked ? likesCount + 1 : likesCount - 1
+        self.finishedAnimation = isLiked
     }
 }
