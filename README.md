@@ -15,7 +15,7 @@ The animation is implemented entirely in SwiftUI.
 
 I also wrote a detailed article explaining how the animation works:
 
-https://medium.com/p/9fbcf32033ca?postPublishedType=initial
+https://medium.com/p/9fbcf32033ca
 
 ## Preview
 
@@ -26,4 +26,3 @@ The project replicates the familiar Instagram interaction where double-tapping t
 - SwiftUI
 - KeyframeAnimator
 - GeometryReader
-- Custom animation coordination
